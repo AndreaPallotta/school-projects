@@ -1,0 +1,29 @@
+version: '2'
+services:
+  client_service:
+    image: nginx
+    ports:
+      - 8000:80
+    volumes:
+      - ./client:/usr/share/nginx/html
+  auth_server_service:
+    build: auth_server
+    expose:
+      - "80"
+    restart: always
+    environment:
+      - "SERVICE_URL=http://auth_server_service"
+  oauth_provider_service:
+    build: oauth_provider
+    expose:
+      - "80"
+    restart: always
+    environment:
+      - "SERVICE_URL=http://oauth_provider_service"
+  app_server_service:
+    build: app_server
+    expose:
+      - "80"
+    restart: always
+    environment:
+      - "SERVICE_URL=http://app_server_service"

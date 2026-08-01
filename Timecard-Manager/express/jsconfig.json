@@ -1,0 +1,14 @@
+{
+    "typeAcquisition": {
+        "include": [
+            "jest",
+            "express-validator"
+        ],
+    },
+    "compilerOptions": {
+        "paths": {
+            "@/*": ["./*"],
+            "@queries/*": ["./queries/*"]
+        },
+    }
+}

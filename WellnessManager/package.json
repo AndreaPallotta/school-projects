@@ -1,0 +1,28 @@
+{
+  "name": "wellnessmanager",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.js",
+  "scripts": {
+    "css-build": "node-sass --omit-source-map-url public/sass/style.scss public/css/style.css",
+    "css-watch": "npm run css-build -- --watch",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js && npm run css-build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AndreaPallotta/WellnessManager.git"
+  },
+  "author": "Andrea Pallotta",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/AndreaPallotta/WellnessManager/issues"
+  },
+  "homepage": "https://github.com/AndreaPallotta/WellnessManager#readme",
+  "dependencies": {
+    "bulma": "^0.9.1",
+    "ejs": "^3.1.5",
+    "express": "^4.17.1",
+    "node-sass": "^5.0.0"
+  }
+}

@@ -1,0 +1,161 @@
+---
+- name: Install RANS packages
+  hosts: localhost
+  become: true
+  become_method: sudo
+  become_user: root
+  gather_facts: true
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+
+  vars_prompt:
+    - name: arangodb_root_password
+      prompt: 'Enter a password for the ArangoDB root user'
+      confirm: true
+
+  pre_tasks:
+    - name: Update Repositories
+      dnf: update_cache=yes
+      become_user: root
+      changed_when: false
+      ignore_errors: true
+
+  tasks:
+    - name: Check if Nginx is installed
+      command: rpm -q nginx
+      register: nginx_exists
+      failed_when: false
+      tags:
+        - nginx
+
+    - name: Check if ArangoDB is installed
+      command: rpm -q arangodb
+      register: arangodb_exists
+      failed_when: false
+      tags:
+        - arangodb
+
+    - name: Check if Rust dependencies are installed
+      command: rpm -q "{{ item }}" || echo "not installed"
+      register: rust_dependencies
+      with_items:
+        - yum-utils
+        - epel-release
+        - cmake
+        - gcc
+        - make
+        - curl
+        - clang
+      ignore_errors: true
+      tags:
+        - rust
+
+    - name: Check if Cargo is installed
+      command: rpm -q cargo
+      register: cargo_exists
+      failed_when: false
+      tags:
+        - rust
+
+    - name: Check if nginx service is running
+      ansible.builtin.systemd:
+        name: 'nginx'
+      register: nginx_status
+      failed_when: false
+      tags:
+        - nginx
+
+    - name: Check if arangodb service is running
+      ansible.builtin.systemd:
+        name: 'arangodb'
+      register: arangodb_status
+      failed_when: false
+      tags:
+        - arangodb
+
+    - name: Install Nginx
+      when: nginx_exists.rc == 1
+      dnf:
+        name: nginx
+        state: present
+      tags:
+        - nginx
+
+    - name: Add ArangoDB repository
+      when: arangodb_exists.rc == 1
+      command: curl -OL https://download.arangodb.com/arangodb310/RPM/arangodb.repo
+      args:
+        chdir: /etc/yum.repos.d/
+      tags:
+        - arangodb
+
+    - name: Install ArangoDB Server
+      when: arangodb_exists.rc == 1
+      dnf:
+        name: arangodb3-3.10.5-1.0
+        state: present
+      tags:
+        - arangodb
+
+    - name: Override ArangoDB Default Language
+      when: arangodb_exists.rc == 1
+      ansible.builtin.copy:
+        content: '{"default":"en_US.UTF-8"}'
+        dest: /var/lib/arangodb3/LANGUAGE
+      tags:
+        - arangodb
+
+    - name: Secure installation
+      when: arangodb_exists.rc == 1
+      expect:
+        command: arango-secure-installation
+        responses:
+          'Please enter a new password for the ArangoDB root user: ': '{{ arangodb_root_password }}'
+          'Repeat password: ': '{{ arangodb_root_password }}'
+      ignore_errors: true
+      tags:
+        - arangodb
+
+    - name: Enable and start ArangoDB service
+      when: arangodb_status.status.ActiveState != 'active'
+      ansible.builtin.systemd:
+        name: arangodb3
+        enabled: yes
+        state: started
+      tags:
+        - arangodb
+
+    - set_fact:
+        package_list: "{{ rust_dependencies.results | selectattr('stdout', 'search', 'not installed') | map(attribute='item') | list }}"
+    - name: Install Rust Dependencies
+      dnf:
+        name: '{{ item }}'
+        state: present
+      with_items: '{{ package_list }}'
+      ignore_errors: true
+      tags:
+        - rust
+
+    - name: Download Rust Installed
+      when: cargo_exists.rc == 1
+      register: cargo_download
+      get_url:
+        url: https://sh.rustup.rs
+        dest: /tmp/sh.rustup.rs
+        mode: '0755'
+        force: true
+      tags:
+        - rust
+
+    - name: Configure Firewall
+      ansible.posix.firewalld:
+        port: '{{ item }}/tcp'
+        permanent: yes
+        state: enabled
+        immediate: yes
+      tags:
+        - firewall
+      with_items:
+        - 80
+        - 8529
+        - 3000
